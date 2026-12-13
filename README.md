@@ -53,6 +53,7 @@ bike_demand/
 │   ├── stations.py          Time-versioned station dimension built from trips
 │   └── ingest/
 │       ├── oslo_trips.py         Monthly trip files → validated Parquet
+│       ├── oslo_trips_legacy.py  2016–18 legacy trip files + station ID mapping → Parquet
 │       └── oslo_availability.py  GBFS station-status snapshot archiver
 ├── tests/                   Contract and parsing tests on small fixtures
 ├── docs/                    Motivation, data sources, roadmap
@@ -69,6 +70,8 @@ pytest
 # Download and validate Oslo trips for a range of months
 python -m bikedemand.ingest.oslo_trips --start 2019-04 --end 2026-09
 
+# Legacy 2016–18 trips, with station IDs mapped to the current system
+python -m bikedemand.ingest.oslo_trips_legacy --start 2016-04 --end 2018-12
 # Build the time-versioned station dimension from the ingested months
 python -m bikedemand.stations --start 2019-04 --end 2026-09
 
