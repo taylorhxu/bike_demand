@@ -51,6 +51,7 @@ bike_demand/
 ├── src/bikedemand/
 │   ├── contracts.py         Loads a contract and validates a DataFrame against it
 │   ├── stations.py          Time-versioned station dimension built from trips
+│   ├── legacy_stations.py   Legacy → current station crosswalk (operator mapping + coordinates)
 │   └── ingest/
 │       ├── oslo_trips.py         Monthly trip files → validated Parquet
 │       ├── oslo_trips_legacy.py  2016–18 legacy trip files + station ID mapping → Parquet
@@ -74,6 +75,9 @@ python -m bikedemand.ingest.oslo_trips --start 2019-04 --end 2026-09
 python -m bikedemand.ingest.oslo_trips_legacy --start 2016-04 --end 2018-12
 # Build the time-versioned station dimension from the ingested months
 python -m bikedemand.stations --start 2019-04 --end 2026-09
+
+# Legacy -> current station crosswalk (needs the legacy files and a station dimension from 2019-04 on)
+python -m bikedemand.legacy_stations --legacy-start 2016-04 --legacy-end 2018-12
 
 # Take one availability snapshot (the scheduled workflow does this every 15 minutes)
 python -m bikedemand.ingest.oslo_availability

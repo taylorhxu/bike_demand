@@ -16,6 +16,7 @@ _TYPE_CHECKS = {
     "float": lambda dt: dt.is_float(),
     "str": lambda dt: dt == pl.String,
     "date": lambda dt: dt == pl.Date,
+    "bool": lambda dt: dt == pl.Boolean,
 }
 
 

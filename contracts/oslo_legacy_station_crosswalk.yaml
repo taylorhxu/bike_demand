@@ -1,0 +1,55 @@
+id: oslo_legacy_station_crosswalk
+version: 1
+description: >-
+  Crosswalk from Oslo City Bike legacy (2016-18) station IDs to current station IDs. The operator's
+  legacy-to-new mapping is used where it has an entry; otherwise a legacy station is matched to the
+  nearest current station by coordinates, only when that match is unambiguous.
+owner: Taylor Xu
+source:
+  derived_from: [oslo_trips_legacy companion files, oslo_stations]
+  builder: src/bikedemand/legacy_stations.py
+licence:
+  name: NLOD 2.0
+  url: https://data.norge.no/nlod/en/2.0
+  attribution: Contains data from Oslo City Bike, published under NLOD 2.0.
+retention: Derived locally; never committed.
+
+primary_key: [legacy_id]
+
+columns:
+  legacy_id:           {type: str, nullable: false}
+  legacy_latitude:     {type: float, nullable: true}
+  legacy_longitude:    {type: float, nullable: true}
+  new_id:              {type: str, nullable: true}
+  match_method:        {type: str, nullable: false}
+  distance_m:          {type: float, nullable: true, min: 0}
+  second_nearest_m:    {type: float, nullable: true, min: 0}
+  operator_distance_m: {type: float, nullable: true, min: 0}
+  flag_shared_new_id:  {type: bool, nullable: false}
+
+rules:
+  - name: method_order
+    description: >-
+      match_method is one of operator, nearest, unmatched_no_location, unmatched_ambiguous,
+      unmatched_too_far. new_id is set exactly when match_method is operator or nearest. The operator
+      mapping is never overridden by coordinates.
+  - name: usable_location
+    description: >-
+      A legacy location is usable only inside the Oslo area (latitude 59.0-60.5, longitude 10.0-11.5,
+      as in oslo_stations); 0,0 and missing coordinates count as no location. distance_m and
+      second_nearest_m are null without a usable location.
+  - name: unambiguous_nearest
+    description: >-
+      A coordinate match needs the nearest current station within the threshold (default 50 m) and no
+      second current station within the threshold; otherwise unmatched_ambiguous or unmatched_too_far.
+  - name: reference_version
+    description: >-
+      Current stations are taken at their earliest version in the station dimension, the closest in
+      time to the legacy years.
+  - name: shared_new_id
+    description: >-
+      Several legacy IDs may share one new ID (flag_shared_new_id); flagged, not rejected.
+  - name: operator_cross_check
+    description: >-
+      operator_distance_m is the distance between a mapped legacy station's location and its mapped
+      current station; it checks the operator mapping and calibrates the coordinate threshold.

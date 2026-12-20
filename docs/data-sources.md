@@ -11,6 +11,7 @@ issues that affect modelling. Each source also has a machine-readable contract i
 | `oslo_trips_legacy` | Oslo City Bike trips, April 2016 → December 2018 (older format) | Monthly zipped CSV/JSON from `data-legacy.urbansharing.com`, plus station location and ID mapping files | NLOD 2.0 | As above | `contracts/oslo_trips_legacy.yaml` |
 | `oslo_availability` | Oslo City Bike real-time station status (GBFS), archived by this repo | `gbfs.urbansharing.com`, `Client-Identifier` header required; snapshots every 5 min, bundled per run in weekly GitHub pre-releases | NLOD 2.0 | As above | planned |
 | `oslo_stations` | Time-versioned station dimension derived from `oslo_trips` (not a download) | Built by `bikedemand.stations` | NLOD 2.0 | As above | `contracts/oslo_stations.yaml` |
+| `oslo_legacy_station_crosswalk` | Legacy station ID → current station ID, derived from the legacy companion files and `oslo_stations` (not a download) | Built by `bikedemand.legacy_stations` | NLOD 2.0 | As above | `contracts/oslo_legacy_station_crosswalk.yaml` |
 | `london_trips` | TfL Santander Cycles journeys, September 2015 → latest week | Weekly CSV files from `cycling.data.tfl.gov.uk` | TfL open data terms | "Powered by TfL Open Data" | planned |
 
 Raw files are never committed. Only code, contracts, small test fixtures and derived summary outputs are.
@@ -77,7 +78,7 @@ The first observed day is 31 March 2026: trips starting just after local midnigh
 | Legacy winter gaps | No January–March files in 2016 and 2017, no January–February in 2018 | Treat 2016–18 as a separate regime; core models use April 2019+ |
 | COVID (2020–2021) | Behaviour shift (fewer commutes, more leisure) | Flag as a regime; test whether models trained before, during or after transfer |
 | Station network changes | The graph's nodes change over time | Time-versioned station dimension (valid-from / valid-to). Built from April 2019+ trip data so far: per UTC day the most common name and coordinates are taken, and a rename or a move over 50 m starts a new version. Not yet built: legacy years and the GBFS cross-check. Checked against real 2026 months by the `Real-data check` workflow |
-| Legacy station IDs | Different identifiers before 2019 | Use the operator's legacy-to-new mapping file; unmapped stations kept with a null new ID and flagged; legacy IDs mapping to several new IDs treated as unmapped |
+| Legacy station IDs | Different identifiers before 2019 | Use the operator's legacy-to-new mapping file; unmapped stations kept with a null new ID and flagged; legacy IDs mapping to several new IDs treated as unmapped. A separate crosswalk (`bikedemand.legacy_stations`) adds coordinate matches for unmapped stations (see below); not yet applied to the cleaned legacy trips |
 | Trips under 60 s | A handful per month despite the documented minimum | Kept and flagged (`flag_short_trip`), contract v2 |
 | Archived availability gaps | 18–21 Oct 2026: GitHub ran the 15-minute schedule only ~6 times a day, leaving gaps of several hours | Archiver changed on 21 Oct 2026 to long-running 5-minute loops; treat earlier data as sparse |
 | Station-hour sparsity | Most station-hours have zero or one trip, so naive models look good | Always report against seasonal-naive baselines, split by station activity level |
@@ -122,6 +123,29 @@ Two findings to follow up, both open:
 2. **Short trips are far more common than after 2019** (3–4% against 0.06%). Early 2016 rows show
    same-station trips of 19–33 s, which look like re-docking rather than journeys. Not yet investigated;
    they stay flagged. The reason for the 470 quarantined October rows has not been looked at either.
+
+### Legacy station crosswalk (built 20 December 2026; real-data result pending)
+
+To follow up finding 1, `bikedemand.legacy_stations` builds one row per legacy station:
+
+1. The operator's mapping, where it has a new ID. Never overridden. Where the legacy location is known,
+   the distance to the mapped current station is reported: this checks the mapping, and shows what
+   "the same station" looks like in metres, so the coordinate threshold can be set from real pairs.
+2. Otherwise the nearest current station, if it is within 50 m **and** no second current station is
+   within 50 m. Two close candidates (paired stations) are left unmatched rather than guessed.
+3. Otherwise unmatched, with the reason: no usable location (missing, or outside the Oslo area such as
+   station 292's 0,0), ambiguous, or too far.
+
+Current stations are taken at their earliest version in the station dimension, built from April–June
+2019 trips in CI, as the closest current-format months to 2018. Several legacy IDs may share one new ID;
+this is flagged, not rejected, because a second legacy ID scheme for the same physical stations (one of
+the open explanations above) would produce exactly that.
+
+What is not known yet: whether the unmapped IDs appear in the locations file at all. The locations file
+has 320 stations against 308 mapping entries, so if most of its rows are mapped stations, coordinates can
+link only a few of the 117 unmapped ones and the gap stays open. The `Real-data check (Oslo legacy trips)`
+workflow now builds the crosswalk and reports trip ends by match method and the share of trips with both
+ends linked, with and without coordinate matches. Results will be recorded here once read.
 
 ## London trips: notes to confirm on ingestion
 
