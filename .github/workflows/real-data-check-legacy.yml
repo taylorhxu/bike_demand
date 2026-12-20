@@ -4,6 +4,9 @@
 # cannot reach data-legacy.urbansharing.com, so this is where the parser meets real data. The first step
 # writes the raw headers and sample rows to the job summary *before* parsing, so even a failed run shows
 # what the files actually contain. Nothing is committed or uploaded.
+#
+# It then builds the legacy-to-current station crosswalk (operator mapping, then coordinate matching
+# against the earliest current-format stations) and reports how many legacy trips it links.
 
 name: Real-data check (Oslo legacy trips)
 
@@ -12,6 +15,8 @@ on:
     paths:
       - "src/bikedemand/ingest/oslo_trips_legacy.py"
       - "contracts/oslo_trips_legacy.yaml"
+      - "src/bikedemand/legacy_stations.py"
+      - "contracts/oslo_legacy_station_crosswalk.yaml"
       - ".github/workflows/real-data-check-legacy.yml"
   workflow_dispatch:
     inputs:
@@ -21,6 +26,12 @@ on:
       end:
         description: "Last month, YYYY-MM (2018-12 or earlier)"
         default: "2018-10"
+      reference_start:
+        description: "First current-format month for the reference stations, YYYY-MM"
+        default: "2019-04"
+      reference_end:
+        description: "Last current-format month for the reference stations, YYYY-MM"
+        default: "2019-06"
 
 permissions:
   contents: read
@@ -32,6 +43,8 @@ jobs:
     env:
       START: ${{ inputs.start || '2018-09' }}
       END: ${{ inputs.end || '2018-10' }}
+      REF_START: ${{ inputs.reference_start || '2019-04' }}
+      REF_END: ${{ inputs.reference_end || '2019-06' }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -68,6 +81,16 @@ jobs:
 
       - name: Ingest legacy months under the contract
         run: python -m bikedemand.ingest.oslo_trips_legacy --start "$START" --end "$END" --summary report.md
+
+      - name: Build reference stations from the earliest current-format months
+        run: |
+          python -m bikedemand.ingest.oslo_trips --start "$REF_START" --end "$REF_END"
+          python -m bikedemand.stations --start "$REF_START" --end "$REF_END" --summary stations.md
+
+      - name: Build legacy station crosswalk
+        run: |
+          { echo; echo "Reference stations: $REF_START to $REF_END"; echo; cat stations.md; echo; } >> report.md
+          python -m bikedemand.legacy_stations --legacy-start "$START" --legacy-end "$END" --summary report.md
 
       - name: Write report to job summary
         if: always()
