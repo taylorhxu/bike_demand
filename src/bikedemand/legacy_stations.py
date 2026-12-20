@@ -7,8 +7,8 @@ in this order:
 
 1. **operator**: the operator's mapping, when it gives a new ID. It is never overridden. Where the legacy
    location is known, the distance to the mapped station is recorded (`operator_distance_m`), which both
-   cross-checks the mapping and shows what a "same station" distance looks like in this data, so the
-   coordinate threshold can be calibrated from real pairs rather than picked.
+   cross-checks the mapping. (First real run, Dec 2026: 0-4 m for all mapped stations, so the locations
+   file appears to carry current coordinates and cannot calibrate the threshold.)
 2. **nearest**: otherwise, the nearest current station, accepted only if it is within `threshold_m` and
    *no other* current station is also within `threshold_m`. A match is never guessed between two close
    candidates (paired stations such as "Aker Brygge 2" and "3" sit a few tens of metres apart).
@@ -21,6 +21,9 @@ Several legacy IDs may end up with the same new ID (`flag_shared_new_id`). That 
 rejected: if late-legacy files used a second ID scheme for the same physical stations, sharing is
 exactly what a correct crosswalk looks like. It is flagged so the real-data report can show how common
 it is.
+
+First real run (Sep-Oct 2018, see docs/data-sources.md): 0 coordinate matches. The locations file
+has no usable coordinates for any unmapped station, so this step currently adds no coverage.
 
 Current stations come from the station dimension (`bikedemand.stations`); each station's *earliest*
 version is used, being closest in time to the legacy years. Build the dimension from the earliest

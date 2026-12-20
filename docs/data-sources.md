@@ -78,7 +78,7 @@ The first observed day is 31 March 2026: trips starting just after local midnigh
 | Legacy winter gaps | No January–March files in 2016 and 2017, no January–February in 2018 | Treat 2016–18 as a separate regime; core models use April 2019+ |
 | COVID (2020–2021) | Behaviour shift (fewer commutes, more leisure) | Flag as a regime; test whether models trained before, during or after transfer |
 | Station network changes | The graph's nodes change over time | Time-versioned station dimension (valid-from / valid-to). Built from April 2019+ trip data so far: per UTC day the most common name and coordinates are taken, and a rename or a move over 50 m starts a new version. Not yet built: legacy years and the GBFS cross-check. Checked against real 2026 months by the `Real-data check` workflow |
-| Legacy station IDs | Different identifiers before 2019 | Use the operator's legacy-to-new mapping file; unmapped stations kept with a null new ID and flagged; legacy IDs mapping to several new IDs treated as unmapped. A separate crosswalk (`bikedemand.legacy_stations`) adds coordinate matches for unmapped stations (see below); not yet applied to the cleaned legacy trips |
+| Legacy station IDs | Different identifiers before 2019 | Use the operator's legacy-to-new mapping file; unmapped stations kept with a null new ID and flagged; legacy IDs mapping to several new IDs treated as unmapped. A separate crosswalk (`bikedemand.legacy_stations`) tries coordinate matches for unmapped stations; the first real run matched none, because unmapped stations have no usable location (see below) |
 | Trips under 60 s | A handful per month despite the documented minimum | Kept and flagged (`flag_short_trip`), contract v2 |
 | Archived availability gaps | 18–21 Oct 2026: GitHub ran the 15-minute schedule only ~6 times a day, leaving gaps of several hours | Archiver changed on 21 Oct 2026 to long-running 5-minute loops; treat earlier data as sparse |
 | Station-hour sparsity | Most station-hours have zero or one trip, so naive models look good | Always report against seasonal-naive baselines, split by station activity level |
@@ -124,28 +124,52 @@ Two findings to follow up, both open:
    same-station trips of 19–33 s, which look like re-docking rather than journeys. Not yet investigated;
    they stay flagged. The reason for the 470 quarantined October rows has not been looked at either.
 
-### Legacy station crosswalk (built 20 December 2026; real-data result pending)
+### Legacy station crosswalk (20 December 2026): coordinates do not close the gap
 
 To follow up finding 1, `bikedemand.legacy_stations` builds one row per legacy station:
 
 1. The operator's mapping, where it has a new ID. Never overridden. Where the legacy location is known,
-   the distance to the mapped current station is reported: this checks the mapping, and shows what
-   "the same station" looks like in metres, so the coordinate threshold can be set from real pairs.
+   the distance to the mapped current station is reported, as a check on the mapping and to calibrate
+   the coordinate threshold.
 2. Otherwise the nearest current station, if it is within 50 m **and** no second current station is
    within 50 m. Two close candidates (paired stations) are left unmatched rather than guessed.
 3. Otherwise unmatched, with the reason: no usable location (missing, or outside the Oslo area such as
-   station 292's 0,0), ambiguous, or too far.
+   0,0), ambiguous, or too far.
 
-Current stations are taken at their earliest version in the station dimension, built from April–June
-2019 trips in CI, as the closest current-format months to 2018. Several legacy IDs may share one new ID;
-this is flagged, not rejected, because a second legacy ID scheme for the same physical stations (one of
-the open explanations above) would produce exactly that.
+Current stations are taken at their earliest version in a station dimension built from April–June 2019
+trips. Several legacy IDs may share one new ID; this is flagged, not rejected.
 
-What is not known yet: whether the unmapped IDs appear in the locations file at all. The locations file
-has 320 stations against 308 mapping entries, so if most of its rows are mapped stations, coordinates can
-link only a few of the 117 unmapped ones and the gap stays open. The `Real-data check (Oslo legacy trips)`
-workflow now builds the crosswalk and reports trip ends by match method and the share of trips with both
-ends linked, with and without coordinate matches. Results will be recorded here once read.
+**First real run** (CI on PR #3, legacy months 2018-09 and 2018-10, reference months 2019-04 to 2019-06):
+
+| Measure | Value |
+|---|---|
+| Legacy stations in the crosswalk | 432 |
+| `operator` | 308 |
+| `nearest` (coordinate match) | **0** |
+| `unmatched_no_location` | 124 (all 117 unmapped stations seen in trips are among them) |
+| Trip ends linked (operator) | 735,636 (61.0%) |
+| Trip ends unlinked | 471,132 (39.0%) |
+| Trips with both ends linked | 38.8%, with or without coordinate matching |
+| Reference stations (2019-04 to 06) | 249 stations, 251 versions (2 moved > 50 m, none renamed) |
+
+What this shows:
+
+- **The locations file only locates stations the operator already mapped.** Every one of the 308 mapped
+  IDs has a row, and the 12 extra rows have no usable coordinates. None of the 117 unmapped stations
+  seen in trips has a usable location, so coordinate matching links nothing. This route is closed.
+- **The locations file is not independent of the current system.** For the 248 mapped stations with
+  usable coordinates, the distance to the mapped 2019 station is 0 m at the median, 0 m at p99 and 4 m at
+  most. The file looks like it was written from current coordinates, not from where legacy stations
+  stood. So it cannot calibrate the threshold, and it cannot show whether a station moved between 2018
+  and 2019.
+- 60 mapped stations also lack usable coordinates (308 mapped, 248 usable).
+- The unmapped IDs come in runs (e.g. 337–352, 374–379, 402–405, 465–467), which may mean stations
+  added late in the legacy era that never got a mapping entry. This is not tested.
+
+The crosswalk code stays as a tidy single table of legacy → current IDs with reasons, but it adds no
+coverage today. Other ways to recover the unmapped stations, none tried yet: match by origin–destination
+patterns against 2019 stations, archived copies of the legacy station feed (e.g. the Wayback Machine),
+or asking the operator.
 
 ## London trips: notes to confirm on ingestion
 
